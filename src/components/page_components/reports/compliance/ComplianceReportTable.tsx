@@ -11,6 +11,8 @@ import EmptyTableRow from "@/components/shared/EmptyTableRow";
 import { downloadExcelReport, formatCapturedDate } from "@/utils/excelReport";
 import {
 	downloadComplianceReportDocument,
+	getComplianceReportCity,
+	getComplianceReportState,
 	getComplianceReportFilename,
 } from "@/utils/complianceReportDocuments";
 import useAlert from "@/hooks/useAlert";
@@ -23,17 +25,25 @@ function getComplianceRows(responseData: any) {
 			: [];
 }
 
+function exportLabel(value: any) {
+	if (typeof value === "string" || typeof value === "number") return value;
+	return value?.name ?? "-";
+}
+
 function toComplianceExportRow(report: any, index: number) {
 	return {
 		SN: index + 1,
 		Code: report.siteCode,
-		State: "Abia",
-		City: report.city,
+		Advertiser: exportLabel(report.advertiser ?? report.brand?.advertiser),
+		Category: exportLabel(report.category),
+		Region: exportLabel(report.region),
+		State: getComplianceReportState(report),
+		City: getComplianceReportCity(report),
 		Address: report.address,
 		Brand: report.brand,
 		"Board Type": report.boardType,
 		"Media Owner": report.mediaOwner,
-		message: report.message,
+		Message: report.message ?? report.comment,
 		Latitude: report.latitude,
 		Longitude: report.longitude,
 		"Close Shot URL": report.closeShotUrl
@@ -214,10 +224,10 @@ export default function ComplianceReportTable() {
 										<span className="text-2xl font-medium">{d.siteCode}</span>
 									</td>
 									<td className="text-center">
-										<span className="text-2xl font-medium">{d.state}</span>
+										<span className="text-2xl font-medium">{getComplianceReportState(d)}</span>
 									</td>
 									<td className="text-center">
-										<span className="text-2xl font-medium">{d.city}</span>
+										<span className="text-2xl font-medium">{getComplianceReportCity(d)}</span>
 									</td>
 									<td className="">
 										<span className="text-2xl font-medium">{d.address}</span>

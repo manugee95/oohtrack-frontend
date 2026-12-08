@@ -168,6 +168,30 @@ function getBrandName(reports: Report[]) {
 	return "Campaign";
 }
 
+function getReportBrandName(report: Report) {
+	const brand = report.brand;
+	if (typeof brand === "string" && brand.trim()) return brand.trim();
+	if (brand && typeof brand.name === "string" && brand.name.trim()) return brand.name.trim();
+	return "Unspecified Brand";
+}
+
+function locationName(value: unknown): string | undefined {
+	if (typeof value === "string" && value.trim()) return value.trim();
+	if (value && typeof value === "object" && "name" in value) {
+		const name = (value as { name?: unknown }).name;
+		if (typeof name === "string" && name.trim()) return name.trim();
+	}
+	return undefined;
+}
+
+export function getComplianceReportState(report: Report) {
+	return locationName(report.state) ?? locationName(report.State) ?? locationName(report.stateName) ?? locationName(report.city?.state) ?? "-";
+}
+
+export function getComplianceReportCity(report: Report) {
+	return locationName(report.city) ?? "-";
+}
+
 export function getComplianceReportFilename(reports: Report[], campaignIdentifier?: string, campaignAdvertiserName?: string) {
 	const safeName = (value: string) => value.trim().replace(/[^\p{L}\p{N}]+/gu, "_").replace(/^_+|_+$/g, "");
 	const advertiser = safeName(getAdvertiserName(reports, campaignAdvertiserName)) || "Advertiser";
@@ -220,28 +244,38 @@ function coverSlide(reports: Report[], campaignIdentifier: string | undefined, a
 	return svgDocument(`<rect width="1600" height="900" fill="${COLORS.white}"/><rect x="48" y="0" width="20" height="840" fill="${COLORS.navy}"/>${brandLogo(logo, 105, 50, 380, 180)}<text x="760" y="110" font-family="Century Gothic, Arial, sans-serif" font-size="27" font-weight="700" fill="${COLORS.red}">COMPANY: ${escapeXml(advertiser)}</text><text x="760" y="160" font-family="Century Gothic, Arial, sans-serif" font-size="27" font-weight="700" fill="${COLORS.red}">BRAND: ${escapeXml(brand)}</text><text x="760" y="210" font-family="Century Gothic, Arial, sans-serif" font-size="27" font-weight="700" fill="${COLORS.red}">COMPLIANCE CYCLE: ${escapeXml(period)}</text><text x="100" y="410" font-family="Century Gothic, Arial, sans-serif" font-size="56" font-weight="700" fill="${COLORS.red}">OOH COMPLIANCE REPORT</text><rect x="95" y="505" width="310" height="285" rx="28" fill="${COLORS.navy}"/><rect x="425" y="505" width="310" height="285" rx="28" fill="${COLORS.red}"/><rect x="755" y="505" width="340" height="285" rx="28" fill="${COLORS.green}"/>${photo}<line x1="95" y1="820" x2="1520" y2="820" stroke="${COLORS.navy}" stroke-width="3"/><text x="95" y="860" font-family="Century Gothic, Arial, sans-serif" font-size="18" fill="${COLORS.muted}">ACCURATE, VALID &amp; EFFICIENT</text>`);
 }
 
-function dashboardSlide(reports: Report[], logo?: string) {
+function dashboardSlides(reports: Report[], logo?: string) {
 	const total = reports.length;
 	const compliant = reports.filter(isCompliant).length;
 	const compliance = total ? Math.round((compliant / total) * 100) : 0;
 	const cities = new Map<string, number>();
 	const formats = new Map<string, number>();
+	const addCount = (counts: Map<string, number>, label: string) => {
+		const key = label.trim().toLocaleLowerCase();
+		const existing = [...counts.keys()].find((item) => item.trim().toLocaleLowerCase() === key);
+		const display = existing ?? (label.trim() || "Unspecified");
+		counts.set(display, (counts.get(display) ?? 0) + 1);
+	};
 	for (const report of reports) {
-		const city = String(report.city || "Unspecified");
-		const format = String(report.boardType || "Unspecified");
-		cities.set(city, (cities.get(city) ?? 0) + 1);
-		formats.set(format, (formats.get(format) ?? 0) + 1);
+		addCount(cities, locationName(report.city) ?? "Unspecified");
+		addCount(formats, locationName(report.boardType) ?? "Unspecified");
 	}
-	const bars = (values: Map<string, number>, x: number, y: number, width: number, limit: number) =>
-		Array.from(values.entries())
-			.sort((a, b) => b[1] - a[1])
-			.slice(0, limit)
-			.map(([label, value], index) => {
-				const top = y + index * 62;
-				return `<text x="${x}" y="${top}" font-family="Century Gothic, Arial, sans-serif" font-size="17" fill="${COLORS.ink}">${escapeXml(label.slice(0, 25))}</text><rect x="${x}" y="${top + 12}" width="${Math.max(10, width * value / Math.max(...values.values(), 1))}" height="18" rx="9" fill="${index % 2 ? COLORS.navy : COLORS.green}"/><text x="${x + width + 18}" y="${top + 27}" font-family="Century Gothic, Arial, sans-serif" font-size="16" fill="${COLORS.muted}">${value}</text>`;
-			})
-			.join("");
-	return svgDocument(`<rect width="1600" height="900" fill="${COLORS.white}"/><text x="800" y="95" text-anchor="middle" font-family="Century Gothic, Arial, sans-serif" font-size="42" font-weight="700" fill="${COLORS.navy}">Performance Summary Dashboard</text><line x1="80" y1="130" x2="1520" y2="130" stroke="${COLORS.red}" stroke-width="4"/><rect x="80" y="180" width="400" height="250" rx="24" fill="${COLORS.navy}"/><text x="125" y="245" font-family="Century Gothic, Arial, sans-serif" font-size="22" font-weight="700" fill="${COLORS.white}">TOTAL SITES AUDITED</text><text x="125" y="375" font-family="Century Gothic, Arial, sans-serif" font-size="100" fill="${COLORS.white}">${total}</text><rect x="520" y="180" width="400" height="250" rx="24" fill="${COLORS.green}"/><text x="565" y="245" font-family="Century Gothic, Arial, sans-serif" font-size="22" font-weight="700" fill="${COLORS.white}">COMPLIANCE</text><circle cx="720" cy="335" r="70" fill="none" stroke="${COLORS.white}" stroke-width="16"/><text x="720" y="350" text-anchor="middle" font-family="Century Gothic, Arial, sans-serif" font-size="44" font-weight="700" fill="${COLORS.white}">${compliance}%</text><rect x="960" y="180" width="560" height="250" rx="24" fill="#F5F5F5"/><text x="1000" y="225" font-family="Century Gothic, Arial, sans-serif" font-size="24" font-weight="700" fill="${COLORS.ink}">FORMAT USAGE</text>${bars(formats, 1000, 275, 430, 3)}<rect x="80" y="475" width="700" height="315" rx="24" fill="#F5F5F5"/><text x="120" y="530" font-family="Century Gothic, Arial, sans-serif" font-size="24" font-weight="700" fill="${COLORS.ink}">Distribution By City</text>${bars(cities, 120, 580, 530, 3)}<rect x="820" y="475" width="700" height="315" rx="24" fill="#F5F5F5"/><text x="860" y="530" font-family="Century Gothic, Arial, sans-serif" font-size="24" font-weight="700" fill="${COLORS.ink}">Condition of Poster</text>${bars(new Map([["Compliant", compliant], ["Needs attention", Math.max(0, total - compliant)]]), 860, 590, 530, 3)}${brandLogo(logo, 75, 808, 170, 70)}<text x="310" y="860" font-family="Century Gothic, Arial, sans-serif" font-size="16" fill="${COLORS.muted}">A total of ${total} sites spread across ${cities.size} cities were audited.</text>`);
+	const summary = svgDocument(`<rect width="1600" height="900" fill="${COLORS.white}"/><text x="800" y="95" text-anchor="middle" font-family="Century Gothic, Arial, sans-serif" font-size="42" font-weight="700" fill="${COLORS.navy}">Performance Summary Dashboard</text><line x1="80" y1="130" x2="1520" y2="130" stroke="${COLORS.red}" stroke-width="4"/><rect x="80" y="180" width="440" height="420" rx="24" fill="${COLORS.navy}"/><text x="125" y="255" font-family="Century Gothic, Arial, sans-serif" font-size="22" font-weight="700" fill="${COLORS.white}">TOTAL SITES AUDITED</text><text x="125" y="420" font-family="Century Gothic, Arial, sans-serif" font-size="100" fill="${COLORS.white}">${total}</text><text x="125" y="510" font-family="Century Gothic, Arial, sans-serif" font-size="22" fill="${COLORS.white}">${cities.size} towns or cities</text><text x="125" y="555" font-family="Century Gothic, Arial, sans-serif" font-size="22" fill="${COLORS.white}">${formats.size} board types</text><rect x="580" y="180" width="440" height="420" rx="24" fill="${COLORS.green}"/><text x="625" y="255" font-family="Century Gothic, Arial, sans-serif" font-size="22" font-weight="700" fill="${COLORS.white}">COMPLIANCE</text><circle cx="800" cy="420" r="105" fill="none" stroke="${COLORS.white}" stroke-width="20"/><text x="800" y="438" text-anchor="middle" font-family="Century Gothic, Arial, sans-serif" font-size="54" font-weight="700" fill="${COLORS.white}">${compliance}%</text><rect x="1080" y="180" width="440" height="420" rx="24" fill="#F5F5F5"/><text x="1125" y="255" font-family="Century Gothic, Arial, sans-serif" font-size="24" font-weight="700" fill="${COLORS.ink}">POSTER CONDITION</text><text x="1125" y="365" font-family="Century Gothic, Arial, sans-serif" font-size="22" fill="${COLORS.ink}">Compliant</text><text x="1470" y="365" text-anchor="end" font-family="Century Gothic, Arial, sans-serif" font-size="22" fill="${COLORS.ink}">${compliant}</text><text x="1125" y="440" font-family="Century Gothic, Arial, sans-serif" font-size="22" fill="${COLORS.ink}">Needs attention</text><text x="1470" y="440" text-anchor="end" font-family="Century Gothic, Arial, sans-serif" font-size="22" fill="${COLORS.ink}">${Math.max(0, total - compliant)}</text>${brandLogo(logo, 75, 730, 170, 70)}<text x="310" y="790" font-family="Century Gothic, Arial, sans-serif" font-size="16" fill="${COLORS.muted}">Charts include every town or city and board type recorded in the report data.</text>`);
+	const chartSlides = (values: Map<string, number>, title: string) => {
+		const entries = [...values.entries()].sort((a, b) => a[0].localeCompare(b[0], undefined, { sensitivity: "base" }));
+		const pageSize = 9;
+		const pageCount = Math.max(1, Math.ceil(entries.length / pageSize));
+		return Array.from({ length: pageCount }, (_, pageIndex) => {
+			const pageEntries = entries.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize);
+			const rows = pageEntries.map(([label, value], index) => {
+				const top = 180 + index * 67;
+				const barWidth = 850 * value / Math.max(...entries.map((entry) => entry[1]), 1);
+				return `${textBlock(label, 110, top + 22, 42, 16, COLORS.ink)}<rect x="540" y="${top + 6}" width="${Math.max(8, barWidth)}" height="30" rx="10" fill="${index % 2 ? COLORS.navy : COLORS.green}"/><text x="1430" y="${top + 28}" text-anchor="end" font-family="Century Gothic, Arial, sans-serif" font-size="18" fill="${COLORS.ink}">${value}</text>`;
+			}).join("");
+			return svgDocument(`<rect width="1600" height="900" fill="${COLORS.white}"/><text x="800" y="90" text-anchor="middle" font-family="Century Gothic, Arial, sans-serif" font-size="38" font-weight="700" fill="${COLORS.navy}">${escapeXml(title)}</text><text x="800" y="130" text-anchor="middle" font-family="Century Gothic, Arial, sans-serif" font-size="18" fill="${COLORS.muted}">${entries.length} categories · page ${pageIndex + 1} of ${pageCount}</text><line x1="80" y1="150" x2="1520" y2="150" stroke="${COLORS.red}" stroke-width="4"/><rect x="80" y="165" width="1440" height="640" rx="20" fill="#F5F5F5"/>${rows}${brandLogo(logo, 75, 815, 150, 60)}`);
+		});
+	};
+	return [summary, ...chartSlides(cities, "Distribution by Town or City"), ...chartSlides(formats, "Board Type Distribution")];
 }
 
 function sectionSlide(reportCount: number, brand: string, photo: string | undefined, logo?: string) {
@@ -254,17 +288,18 @@ function sectionSlide(reportCount: number, brand: string, photo: string | undefi
 function detailSlide(report: Report, index: number, total: number, images: Array<string | undefined>, photoStart: number, pageNumber: number, pageCount: number, logo?: string) {
 	const address = report.address || report.siteName || report.siteCode || `Site ${index + 1}`;
 	const values: Array<[string, unknown]> = [
-		["City", report.city], ["Brand", typeof report.brand === "object" ? report.brand?.name : report.brand],
+		["City", getComplianceReportCity(report)], ["State", getComplianceReportState(report)],
+		["Brand", typeof report.brand === "object" ? report.brand?.name : report.brand],
 		["Board Type", report.boardType], ["Media Owner", report.mediaOwner],
 		["Board Structure", report.Structure?.name ?? report.structure], ["Theme", report.theme],
 		["Condition of Poster", report.Poster?.name ?? report.poster],
-		["Traffic Flow", report.trafficFlow ?? report.bsv],
+		["Traffic Flow", report.traffic ?? report.trafficFlow ?? report.bsv],
 		["Angle of Vision", report.angleOfVision ?? report.Side?.name ?? report.side],
-		["Comment", report.comment ?? report.message],
+		["Message", report.message ?? report.comment],
 	];
 	const table = (items: Array<[string, unknown]>, x: number) => items.map(([label, value], row) => {
-		const y = 635 + row * 35;
-		return `<rect x="${x}" y="${y}" width="700" height="34" fill="${row % 2 ? "#F5F5F5" : COLORS.white}" stroke="#D6D6D6" stroke-width="1"/><rect x="${x}" y="${y}" width="220" height="34" fill="${COLORS.navy}"/><text x="${x + 12}" y="${y + 23}" font-family="Century Gothic, Arial, sans-serif" font-size="14" font-weight="700" fill="${COLORS.white}">${escapeXml(label)}</text>${textBlock(value ?? "-", x + 235, y + 23, 50, 15, COLORS.ink)}`;
+		const y = 620 + row * 31;
+		return `<rect x="${x}" y="${y}" width="700" height="30" fill="${row % 2 ? "#F5F5F5" : COLORS.white}" stroke="#D6D6D6" stroke-width="1"/><rect x="${x}" y="${y}" width="220" height="30" fill="${COLORS.navy}"/><text x="${x + 12}" y="${y + 20}" font-family="Century Gothic, Arial, sans-serif" font-size="14" font-weight="700" fill="${COLORS.white}">${escapeXml(label)}</text>${textBlock(value ?? "-", x + 235, y + 20, 50, 15, COLORS.ink)}`;
 	}).join("");
 	const imageSlots = images.slice(0, 2).map((image, slot) => {
 		const x = slot === 0 ? 80 : 820;
@@ -278,10 +313,10 @@ function detailSlide(report: Report, index: number, total: number, images: Array
 		const x = slot === 0 ? 80 : 820;
 		return `<rect x="${x}" y="130" width="700" height="480" fill="#F3F3F3" stroke="#D6D6D6" stroke-width="2"/><text x="${x + 350}" y="370" text-anchor="middle" font-family="Century Gothic, Arial, sans-serif" font-size="20" fill="${COLORS.muted}">${photoStart ? "No additional photo" : "No photo available"}</text>`;
 	}).join("");
-	const details = table(values.slice(0, 5), 80) + table(values.slice(5), 820);
+	const details = table(values.slice(0, 6), 80) + table(values.slice(6), 820);
 	const status = isCompliant(report) ? "COMPLIANT" : "NEEDS ATTENTION";
 	const statusColor = isCompliant(report) ? COLORS.green : COLORS.red;
-	return svgDocument(`<rect width="1600" height="900" fill="${COLORS.white}"/>${textBlock(address, 80, 83, 92, 33, COLORS.ink, true)}<rect x="1190" y="95" width="260" height="28" rx="14" fill="${statusColor}"/><text x="1320" y="115" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="700" fill="${COLORS.white}">${status}</text><text x="1450" y="82" text-anchor="end" font-family="Century Gothic, Arial, sans-serif" font-size="17" fill="${COLORS.red}">SITE ${String(index + 1).padStart(2, "0")} / ${String(total).padStart(2, "0")}${photoStart ? ` - PHOTOS ${photoStart + 1}-${photoStart + images.length}` : ""}</text>${imageSlots}${emptySlots}${details}<line x1="80" y1="825" x2="1520" y2="825" stroke="${COLORS.navy}" stroke-width="2"/><text x="80" y="875" font-family="Century Gothic, Arial, sans-serif" font-size="16" fill="${COLORS.muted}">ACCURATE, VALID &amp; EFFICIENT</text>${brandLogo(logo, 720, 830, 160, 55)}<text x="1520" y="875" text-anchor="end" font-family="Century Gothic, Arial, sans-serif" font-size="16" fill="${COLORS.muted}">${pageNumber} / ${pageCount}</text>`);
+	return svgDocument(`<rect width="1600" height="900" fill="${COLORS.white}"/>${textBlock(address, 80, 83, 76, 27, COLORS.ink, true)}<rect x="1190" y="95" width="260" height="28" rx="14" fill="${statusColor}"/><text x="1320" y="115" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="700" fill="${COLORS.white}">${status}</text><text x="1450" y="82" text-anchor="end" font-family="Century Gothic, Arial, sans-serif" font-size="17" fill="${COLORS.red}">SITE ${String(index + 1).padStart(2, "0")} / ${String(total).padStart(2, "0")}${photoStart ? ` - PHOTOS ${photoStart + 1}-${photoStart + images.length}` : ""}</text>${imageSlots}${emptySlots}${details}<line x1="80" y1="825" x2="1520" y2="825" stroke="${COLORS.navy}" stroke-width="2"/><text x="80" y="875" font-family="Century Gothic, Arial, sans-serif" font-size="16" fill="${COLORS.muted}">ACCURATE, VALID &amp; EFFICIENT</text>${brandLogo(logo, 720, 830, 160, 55)}<text x="1520" y="875" text-anchor="end" font-family="Century Gothic, Arial, sans-serif" font-size="16" fill="${COLORS.muted}">${pageNumber} / ${pageCount}</text>`);
 }
 
 function closingSlide(logo?: string) {
@@ -318,32 +353,50 @@ async function makeSlide(svg: string): Promise<SlideImage> {
 
 async function renderSlides(reports: Report[], campaignIdentifier: string | undefined, advertiserName: string | undefined, token?: string) {
 	const logo = await loadLocalDataUrl("/mediatrak-logo.jpeg");
-	const reportPhotoUrls = reports.map(photoUrls);
+	const brandGroups = new Map<string, Report[]>();
+	for (const report of reports) {
+		const brandName = getReportBrandName(report);
+		const group = brandGroups.get(brandName) ?? [];
+		group.push(report);
+		brandGroups.set(brandName, group);
+	}
+	for (const brandReports of brandGroups.values()) {
+		brandReports.sort((a, b) => {
+			const townA = locationName(a.city) ?? "";
+			const townB = locationName(b.city) ?? "";
+			return townA.localeCompare(townB, undefined, { sensitivity: "base" });
+		});
+	}
+	const orderedReports = [...brandGroups.values()].flat();
+	const reportPhotoUrls = orderedReports.map(photoUrls);
 	const coverPhotos = await Promise.all((reportPhotoUrls[0] ?? []).slice(0, 2).map((url) => loadDataUrl(url, token)));
 	const rendered: SlideImage[] = [];
-	const brand = getBrandName(reports);
-	const firstPhoto = coverPhotos[0];
-	for (const slide of [
-		coverSlide(reports, campaignIdentifier, advertiserName, coverPhotos, logo),
-		dashboardSlide(reports, logo),
-		sectionSlide(reports.length, brand, firstPhoto, logo),
-	]) {
+	const dashboardPages = dashboardSlides(orderedReports, logo);
+	for (const slide of [coverSlide(orderedReports, campaignIdentifier, advertiserName, coverPhotos, logo), ...dashboardPages]) {
 		rendered.push(await makeSlide(slide));
 	}
 	const detailPageCount = reportPhotoUrls.reduce((count, urls) => count + Math.max(1, Math.ceil(urls.length / 2)), 0);
-	const pageCount = 4 + detailPageCount;
-	let pageNumber = 4;
-	for (const [index, report] of reports.entries()) {
-		const urls = reportPhotoUrls[index];
-		const detailPagesForSite = Math.max(1, Math.ceil(urls.length / 2));
-		for (let pageIndex = 0; pageIndex < detailPagesForSite; pageIndex += 1) {
-			const photoStart = pageIndex * 2;
-			const pageUrls = urls.slice(photoStart, photoStart + 2);
-			const photos = index === 0 && pageIndex === 0
-				? coverPhotos
-				: await Promise.all(pageUrls.map((url) => loadDataUrl(url, token)));
-			rendered.push(await makeSlide(detailSlide(report, index, reports.length, photos, photoStart, pageNumber, pageCount, logo)));
-			pageNumber += 1;
+	const pageCount = 2 + dashboardPages.length + brandGroups.size + detailPageCount;
+	let pageNumber = 2 + dashboardPages.length;
+	let reportIndex = 0;
+	for (const [brandName, brandReports] of brandGroups) {
+		const firstBrandReportIndex = reportIndex;
+		const brandPhotos = await Promise.all((reportPhotoUrls[firstBrandReportIndex] ?? []).slice(0, 2).map((url) => loadDataUrl(url, token)));
+		rendered.push(await makeSlide(sectionSlide(brandReports.length, brandName, brandPhotos[0], logo)));
+		pageNumber += 1;
+		for (const report of brandReports) {
+			const urls = reportPhotoUrls[reportIndex];
+			const detailPagesForSite = Math.max(1, Math.ceil(urls.length / 2));
+			for (let pageIndex = 0; pageIndex < detailPagesForSite; pageIndex += 1) {
+				const photoStart = pageIndex * 2;
+				const pageUrls = urls.slice(photoStart, photoStart + 2);
+				const photos = reportIndex === 0 && pageIndex === 0
+					? coverPhotos
+					: await Promise.all(pageUrls.map((url) => loadDataUrl(url, token)));
+				rendered.push(await makeSlide(detailSlide(report, reportIndex, reports.length, photos, photoStart, pageNumber, pageCount, logo)));
+				pageNumber += 1;
+			}
+			reportIndex += 1;
 		}
 	}
 	rendered.push(await makeSlide(closingSlide(logo)));
