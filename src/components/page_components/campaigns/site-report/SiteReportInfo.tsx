@@ -11,6 +11,11 @@ export default function SiteReportInfo() {
 	const isPending = reportBeingViewed?.status === "pending";
 	const isApproved = reportBeingViewed?.status === "approved";
 	const disapproved = reportBeingViewed?.status === "disapproved";
+	const fieldAuditor = reportBeingViewed?.FieldAuditor ?? reportBeingViewed?.fieldAuditor;
+	const fieldAuditorName =
+		fieldAuditor?.name ||
+		[fieldAuditor?.firstname, fieldAuditor?.lastname].filter(Boolean).join(" ") ||
+		"-";
 
 	return (
 		<div className="w-full flex flex-col">
@@ -109,6 +114,12 @@ export default function SiteReportInfo() {
 						</span>
 					</div>
 					<div className="w-full flex items-center justify-between py-6 border-b border-b-[#dfdfdf]">
+						<span className="font-medium text-2xl w-max flex text-[#797979]">Traffic</span>
+						<span className="text-appBlack text-2xl font-medium flex items-center gap-2">
+							{reportBeingViewed?.traffic ?? "-"}
+						</span>
+					</div>
+					<div className="w-full flex items-center justify-between py-6 border-b border-b-[#dfdfdf]">
 						<span className=" font-medium text-2xl w-max flex text-[#797979]">
 							Comment
 						</span>
@@ -127,7 +138,7 @@ export default function SiteReportInfo() {
 							field Auditor
 						</span>
 						<span className="text-appBlack text-2xl font-medium flex items-center gap-2">
-							{/* {reportBeingViewed} */}
+							{fieldAuditorName}
 						</span>
 					</div>
 					<div className="w-full flex items-center justify-between py-6 border-b border-b-[#dfdfdf]">

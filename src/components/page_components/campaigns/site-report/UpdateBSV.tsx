@@ -24,6 +24,7 @@ const schema = Yup.object().shape({
 	pedestrianTraffic: Yup.number().required(),
 	message: Yup.string().required().label("Message"),
 	comment: Yup.string().required().label("Comment"),
+	traffic: Yup.string().nullable().label("Traffic"),
 	structureId: Yup.number().required().label("Structure"),
 	posterId: Yup.number().required().label("Poster"),
 	illuminationId: Yup.number().required().label("illumination"),
@@ -41,10 +42,75 @@ interface BSV {
 	pedestrianTraffic: number;
 	message: string;
 	comment: string;
+	traffic: string;
 	structureId: number | string;
 	posterId: number | string;
 	illuminationId: number | string;
 	sideId: number | string;
+}
+
+interface TrafficLevel {
+	id: string | number;
+	name: string;
+}
+
+const TRAFFIC_PAGE_SIZE = 100;
+
+function getTrafficRows(payload: any, allowAnyArray = true): any[] {
+	const visited = new Set<object>();
+	const trafficKeys = ["traffic", "trafficLevels", "traffic_levels", "trafficTypes", "levels"];
+	const wrapperKeys = ["results", "items", "data"];
+	const findAnyRows = (value: any, depth = 0): any[] | undefined => {
+		if (Array.isArray(value)) return value;
+		if (!value || typeof value !== "object" || depth > 6 || visited.has(value)) return undefined;
+		visited.add(value);
+		for (const key of [...trafficKeys, ...wrapperKeys]) {
+			const rows = findAnyRows(value[key], depth + 1);
+			if (rows) return rows;
+		}
+		for (const [key, nestedValue] of Object.entries(value)) {
+			if ([...trafficKeys, ...wrapperKeys].includes(key)) continue;
+			const rows = findAnyRows(nestedValue, depth + 1);
+			if (rows) return rows;
+		}
+		return undefined;
+	};
+	if (allowAnyArray) return findAnyRows(payload) ?? [];
+
+	const findNamedTrafficRows = (value: any, depth = 0): any[] | undefined => {
+		if (!value || typeof value !== "object" || depth > 6 || visited.has(value)) return undefined;
+		visited.add(value);
+		for (const [key, nestedValue] of Object.entries(value)) {
+			if (trafficKeys.includes(key)) {
+				const rows = findAnyRows(nestedValue);
+				if (rows) return rows;
+			}
+		}
+		for (const nestedValue of Object.values(value)) {
+			const rows = findNamedTrafficRows(nestedValue, depth + 1);
+			if (rows) return rows;
+		}
+		return undefined;
+	};
+	return findNamedTrafficRows(payload) ?? [];
+}
+
+function getTrafficPageCount(payload: any) {
+	const containers = [payload, payload?.pagination, payload?.meta, payload?.data, payload?.data?.pagination, payload?.data?.meta];
+	for (const container of containers) {
+		const totalPages = Number(container?.totalPages ?? container?.total_pages ?? container?.pageCount ?? container?.lastPage ?? container?.last_page);
+		if (Number.isFinite(totalPages) && totalPages > 0) return totalPages;
+		const total = Number(container?.total ?? container?.count);
+		const limit = Number(container?.limit ?? container?.perPage ?? container?.per_page);
+		if (Number.isFinite(total) && Number.isFinite(limit) && total >= 0 && limit > 0) return Math.ceil(total / limit);
+	}
+	return undefined;
+}
+
+function normalizeTrafficLevel(level: any): TrafficLevel | null {
+	const name = typeof level === "string" ? level : level?.name ?? level?.label ?? level?.traffic ?? level?.value ?? level?.title;
+	if (typeof name !== "string" || !name.trim()) return null;
+	return { id: level?.id ?? level?._id ?? name.trim(), name: name.trim() };
 }
 
 export default function UpdateBSV() {
@@ -66,7 +132,59 @@ export default function UpdateBSV() {
 		gcTime: 0,
 	});
 
-	console.log(reportBeingViewed);
+	const { data: trafficLevels = [], isLoading: isTrafficLoading } = useQuery<TrafficLevel[]>({
+		queryKey: ["traffic-levels"],
+		queryFn: async () => {
+			const headers = { "auth-token": accessToken };
+			const [trafficResult, entitiesResult] = await Promise.allSettled([
+				ApiInstance.get("/traffic", { headers }),
+				ApiInstance.get("/entities", { headers }),
+			]);
+			if (trafficResult.status === "rejected" && entitiesResult.status === "rejected") {
+				throw trafficResult.reason;
+			}
+			const trafficPayload = trafficResult.status === "fulfilled" ? trafficResult.value.data : undefined;
+			const entitiesPayload = entitiesResult.status === "fulfilled" ? entitiesResult.value.data : undefined;
+			const firstRows = [
+				...getTrafficRows(trafficPayload),
+				...getTrafficRows(entitiesPayload, false),
+			];
+			const pageCount = getTrafficPageCount(trafficPayload);
+			const rows = [...firstRows];
+			const seenIds = new Set(
+				firstRows
+					.map(normalizeTrafficLevel)
+					.filter((level): level is TrafficLevel => level !== null)
+					.map((level) => String(level.id).toLocaleLowerCase())
+			);
+			const trafficRows = getTrafficRows(trafficPayload);
+			const maxPages = Math.min(pageCount ?? (trafficRows.length ? 100 : 1), 100);
+
+			for (let page = 2; page <= maxPages; page += 1) {
+				const response = await ApiInstance.get(`/traffic?page=${page}&limit=${TRAFFIC_PAGE_SIZE}`, { headers });
+				const pageRows = getTrafficRows(response.data);
+				if (!pageRows.length) break;
+				const newRows = pageRows.filter((row) => {
+					const level = normalizeTrafficLevel(row);
+					if (!level) return false;
+					const key = String(level.id).toLocaleLowerCase();
+					if (seenIds.has(key)) return false;
+					seenIds.add(key);
+					return true;
+				});
+				if (!newRows.length) break;
+				rows.push(...newRows);
+			}
+
+			const uniqueLevels = new Map<string, TrafficLevel>();
+			for (const row of rows) {
+				const level = normalizeTrafficLevel(row);
+				if (level) uniqueLevels.set(String(level.id).toLocaleLowerCase(), level);
+			}
+			return [...uniqueLevels.values()];
+		},
+		enabled: Boolean(accessToken),
+	});
 
 	const initialValues: BSV = {
 		visibilityDistance: reportBeingViewed?.visibilityDistance ?? 0,
@@ -79,6 +197,7 @@ export default function UpdateBSV() {
 		pedestrianTraffic: reportBeingViewed?.pedestrianTraffic ?? 0,
 		message: reportBeingViewed?.message ?? "",
 		comment: reportBeingViewed?.comment ?? "",
+		traffic: String(reportBeingViewed?.traffic ?? ""),
 		structureId: reportBeingViewed?.structureId ?? "",
 		posterId: reportBeingViewed?.posterId ?? "",
 		illuminationId: reportBeingViewed?.illuminationId ?? "",
@@ -101,6 +220,7 @@ export default function UpdateBSV() {
 				pedestrianTraffic,
 				message,
 				comment,
+				traffic,
 				structureId,
 				posterId,
 				illuminationId,
@@ -134,6 +254,7 @@ export default function UpdateBSV() {
 					proximityCompetition: Number(proximityCompetition),
 					message,
 					comment,
+					traffic,
 					structureId: Number(structureId),
 					posterId: Number(posterId),
 					illuminationId: Number(illuminationId),
@@ -151,6 +272,7 @@ export default function UpdateBSV() {
 					...reportBeingViewed,
 					bsv: `${bsvScore}%`,
 					...response.data.updatedCompliance,
+					traffic,
 				});
 			}
 
@@ -181,7 +303,7 @@ export default function UpdateBSV() {
 					setIsUpdating(false);
 				}}>
 				<div className="w-full p-10">
-					{isLoading ? (
+					{isLoading || isTrafficLoading ? (
 						<AppLoader />
 					) : (
 						<Formik
@@ -207,6 +329,26 @@ export default function UpdateBSV() {
 											</h2>
 										</div>
 										<div className="grid grid-cols-2 gap-5">
+											<div className="w-full flex flex-col gap-y-5">
+												<label
+													className="text-[1.7rem] text-appBlack font-semibold"
+													htmlFor={"traffic"}>
+													Traffic
+												</label>
+												<Field
+													id={"traffic"}
+													name={"traffic"}
+													className="h-[50px] rounded-2xl bg-[#F5F5F5] text-2xl font-medium px-[10px] outline-none focus:border-primary border-transparent border-[1.5px] transition-all duration-200"
+													as="select">
+													<option value="">Select traffic level</option>
+													{!trafficLevels.some((level) => level.name === String(reportBeingViewed?.traffic ?? "")) && reportBeingViewed?.traffic && (
+														<option value={String(reportBeingViewed.traffic)}>{reportBeingViewed.traffic}</option>
+													)}
+													{trafficLevels.map((level) => (
+														<option key={level.id} value={level.name}>{level.name}</option>
+													))}
+												</Field>
+											</div>
 											<div className="w-full flex flex-col gap-y-5">
 												<label
 													className="text-[1.7rem] text-appBlack font-semibold"

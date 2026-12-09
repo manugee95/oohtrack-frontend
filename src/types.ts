@@ -171,6 +171,9 @@ export interface SiteAssignmentReport {
 	status: string;
 	siteAssignmentId: number;
 	bsv: string;
+	traffic?: string;
+	FieldAuditor?: FieldAuditor;
+	fieldAuditor?: FieldAuditor;
 	city: string;
 	Structure: { id: number; name: string };
 	Poster: { id: number; name: string };
