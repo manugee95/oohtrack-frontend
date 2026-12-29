@@ -48,7 +48,7 @@ export default function CompetitiveReportHeader({ forMap = false }) {
 				{!forMap && (
 					<div className="w-full md:w-max flex items-center gap-3 md:gap-5">
 						<AppButton
-							className="!w-1/2 md:!w-[150px] font-medium !bg-[#048F2B24] border-[#048F2B] border-[1.5px] !text-[#048F2B]"
+							className="!w-1/2 md:!w-[150px] font-medium !bg-[#FFC40024] border-primary border-[1.5px] !text-appBlack"
 							fullyRounded
 							label="Publish"
 						/>

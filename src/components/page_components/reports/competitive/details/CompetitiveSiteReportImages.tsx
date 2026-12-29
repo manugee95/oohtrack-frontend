@@ -2,17 +2,19 @@
 import { useReportStore } from "@/components/shared/providers/ReportsProvider";
 import { useSiteStore } from "@/components/shared/providers/SiteProvider";
 import Image from "next/image";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 
 export default function CompetitiveSiteReportImages() {
 	const { reportBeingViewed } = useReportStore();
-	const [currentImage, setCurrentImage] = useState<string>("");
-
-	useEffect(() => {
-		if (reportBeingViewed && currentImage === "") {
-			setCurrentImage(reportBeingViewed.images[0]);
-		}
-	}, [reportBeingViewed]);
+	const [selectedImage, setSelectedImage] = useState<{
+		reportId: string;
+		url: string;
+	} | null>(null);
+	const reportId = String(reportBeingViewed?.id ?? "");
+	const currentImage =
+		selectedImage?.reportId === reportId
+			? selectedImage.url
+			: reportBeingViewed?.images?.[0] ?? "";
 
 	return (
 		<div className="flex flex-col gap-y-8 w-full">
@@ -30,9 +32,9 @@ export default function CompetitiveSiteReportImages() {
 				</div>
 			)}
 			<div className="flex items-center gap-8">
-				{reportBeingViewed?.images.map((image, i) => (
+				{reportBeingViewed?.images?.map((image, i) => (
 					<button
-						onClick={() => setCurrentImage(image)}
+						onClick={() => setSelectedImage({ reportId, url: image })}
 						className={` ${
 							currentImage === image ? "border-primary border-[2px]" : ""
 						} rounded-2xl overflow-hidden`}

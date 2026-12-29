@@ -25,7 +25,7 @@ export default function CitiesList() {
 						key={c.id}
 						className="p-[10px] bg-white border border-[#E2E2E2] rounded-2xl">
 						<div className="flex items-center gap-5">
-							<LocationIcon fill="#ED3237" />
+							<LocationIcon fill="#FFC400" />
 							<span className="text-[17px] font-semibold text-appBlack">
 								{c.name}
 							</span>

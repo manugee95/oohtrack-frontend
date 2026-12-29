@@ -1,6 +1,6 @@
 import type * as ExcelJS from "exceljs";
 
-const LOGO_URL = "/mediatrak-logo.jpeg";
+const LOGO_URL = "/itrak-logo.png";
 const HEADER_ROW = 11;
 
 export function formatCapturedDate(value: string | Date | null | undefined) {
@@ -48,7 +48,7 @@ export async function downloadExcelReport(
 
 	const logoResponse = await fetch(LOGO_URL);
 	if (!logoResponse.ok) {
-		throw new Error("Unable to load the MediaTrak logo for the report.");
+		throw new Error("Unable to load the iTrak logo for the report.");
 	}
 	const logoBytes = new Uint8Array(await logoResponse.arrayBuffer());
 	const logoBinary = Array.from(logoBytes, (byte) => String.fromCharCode(byte)).join("");

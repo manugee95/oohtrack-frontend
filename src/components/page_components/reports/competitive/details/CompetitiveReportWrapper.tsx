@@ -32,6 +32,9 @@ export default function CompetitiveReportWrapper() {
 		},
 		gcTime: 0,
 	});
+	const isViewingRequestedReport =
+		reportBeingViewed &&
+		String(reportBeingViewed.id) === String(params.reportId);
 
 	useEffect(() => {
 		if (data) {
@@ -40,7 +43,7 @@ export default function CompetitiveReportWrapper() {
 	}, [data]);
 
 	useEffect(() => {
-		if (reportBeingViewed) {
+		if (reportBeingViewed && !reportBeingViewed.address) {
 			const LatLng = JSON.parse(reportBeingViewed?.geolocations);
 			getHumanReadableAddress({
 				lat: LatLng[0].latitude,
@@ -53,7 +56,7 @@ export default function CompetitiveReportWrapper() {
 
 	return (
 		<>
-			{isLoading ? (
+			{isLoading || !isViewingRequestedReport ? (
 				<div className="w-full h-full flex items-center justify-center">
 					<AppLoader />
 				</div>

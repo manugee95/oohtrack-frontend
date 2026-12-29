@@ -4,7 +4,7 @@ import AppButton from "@/components/shared/AppButton";
 
 export default function LoginTab() {
 	return (
-		<div className="bg-[#ED323729] w-[208px] h-[50px] rounded-[10px] px-[7px] grid grid-cols-2">
+		<div className="bg-[#FFC40029] w-[208px] h-[50px] rounded-[10px] px-[7px] grid grid-cols-2">
 			<div className="w-full h-full flex items-center">
 				<AppButton
 					label="Admin"

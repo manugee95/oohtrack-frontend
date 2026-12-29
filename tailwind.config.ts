@@ -9,8 +9,8 @@ export default {
 	theme: {
 		extend: {
 			colors: {
-				appBlack: "#140100",
-				primary: "#ED3237",
+				appBlack: "#111111",
+				primary: "#FFC400",
 			},
 			fontFamily: {
 				catamaran: "var(--font-catamaran)",

@@ -3,12 +3,12 @@ import Image from "next/image";
 export default function BrandLogo() {
 	return (
 		<Image
-			src="/highcrown-logo.png"
+			src="/itrak-logo.png"
 			width={200}
-			height={30}
-			alt="HighCrown"
+			height={86}
+			alt="iTrak Billboard Tracking"
 			priority
-			className="h-[30px] w-[200px] object-contain"
+			className="h-auto w-[200px] rounded-md object-contain"
 		/>
 	);
 }

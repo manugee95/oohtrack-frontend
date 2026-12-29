@@ -53,7 +53,7 @@ export default function RegionsDynamicHeader() {
 
 	return (
 		<section className="flex flex-col md:flex-row md:items-center justify-between gap-y-10 sticky top-0">
-			<div className="bg-[#ED323729] w-[300px] h-[50px] rounded-[10px] px-[7px] grid grid-cols-3">
+			<div className="bg-[#FFC40029] w-[300px] h-[50px] rounded-[10px] px-[7px] grid grid-cols-3">
 				<div className="w-full h-full flex items-center">
 					<AppButton
 						onClick={() => setCurrentTab("regions")}

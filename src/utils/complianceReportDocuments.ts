@@ -352,7 +352,7 @@ async function makeSlide(svg: string): Promise<SlideImage> {
 }
 
 async function renderSlides(reports: Report[], campaignIdentifier: string | undefined, advertiserName: string | undefined, token?: string) {
-	const logo = await loadLocalDataUrl("/mediatrak-logo.jpeg");
+	const logo = await loadLocalDataUrl("/itrak-logo.png");
 	const brandGroups = new Map<string, Report[]>();
 	for (const report of reports) {
 		const brandName = getReportBrandName(report);

@@ -64,7 +64,7 @@ export default function CompetitiveReportTableActions({
 			<div className="flex items-center gap-x-7">
 				<Link href={`/reports/competitive/map/${params.advertiserId}`}>
 					<AppButton
-						className="!w-1/2 md:!w-[150px] !bg-[#EB410B24] !text-primary border-primary border-[1.5px] font-medium"
+						className="!w-1/2 md:!w-[150px] !bg-[#FFC40024] !text-appBlack border-primary border-[1.5px] font-medium"
 						fullyRounded>
 						<div className="w-full flex gap-3 items-center justify-center">
 							<MapIcon />

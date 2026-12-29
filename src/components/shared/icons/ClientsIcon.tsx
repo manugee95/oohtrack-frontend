@@ -1,6 +1,6 @@
 import React from "react";
 
-export default function ClientsIcon({ fill = "#ED3237" }) {
+export default function ClientsIcon({ fill = "#FFC400" }) {
 	return (
 		<svg
 			xmlns="http://www.w3.org/2000/svg"

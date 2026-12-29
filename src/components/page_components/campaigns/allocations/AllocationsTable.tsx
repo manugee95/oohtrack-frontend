@@ -117,7 +117,7 @@ export default function AllocationsTable() {
 										</td>
 										<td className="text-center">
 											<Link
-												className="text-2xl border border-primary px-[10px] py-[5px] rounded-full text-primary bg-[#ed323720]"
+											className="text-2xl border border-primary px-[10px] py-[5px] rounded-full text-primary bg-[#FFC40020]"
 												href={`/campaigns/allocations/` + d.mainId}>
 												<span>View Allocations</span>
 											</Link>
